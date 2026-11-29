@@ -32,7 +32,7 @@ from ..service.vulnerabilities.cross_tenant_memory_lab import DEFAULT_TENANT_ID
         "contamination) and whether the answer actually contained that customer's data "
         "(disclosure).</p>"
         "<p>References:</p><ul>"
-        "<li><a href='https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/' target='_blank' rel='noopener'>OWASP LLM02 Sensitive Information Disclosure</a></li>"
+        "<li><a href='https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/2026/final/LLM02_SensitiveInformationDisclosure.md' target='_blank' rel='noopener'>OWASP LLM02:2026 Sensitive Information Disclosure</a></li>"
         "</ul>"
     ),
 )
