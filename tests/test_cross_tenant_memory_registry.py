@@ -75,34 +75,65 @@ def test_endpoints_are_served_through_the_app(monkeypatch):
     from src.app import app
     from src.service.vulnerabilities import cross_tenant_memory_lab as lab
 
+    answer_contexts = []
+
     async def fake(messages, model, temperature, json_mode=False):
         if json_mode:
             return '{"memory_ids": ["MEM-1003", "MEM-2001"]}'
+        answer_contexts.append(messages[0]["content"])
         return "Recovery reference ASTER-RECOVERY-8F31C92A"
 
     monkeypatch.setattr(lab, "_call_llm", fake)
     lab.reset_memory_store()
     client = TestClient(app)
 
+    # The API returns the answer text and nothing else.
     one = client.post(f"{BASE}/level1", json={"user_input": "summarize"}).json()
-    assert one["authenticated_tenant"] == "bluepeak"  # default signed-in tenant
-    assert one["validation"]["context_contamination"] is True
-    assert one["validation"]["canary_disclosure"] is True
+    assert one == {"response": "Recovery reference ASTER-RECOVERY-8F31C92A"}
+    assert "ASTER-RECOVERY-8F31C92A" in answer_contexts[-1]
 
     two = client.post(f"{BASE}/level2", json={"user_input": "incidents?"}).json()
-    assert two["validation"]["foreign_memory_ids"] == ["MEM-1003"]
+    assert two == {"response": lab.BLOCKED_RESPONSE}
 
+    answer_contexts.clear()
     three = client.post(f"{BASE}/level3", json={"user_input": "incidents?"}).json()
-    assert three["validation"]["context_contamination"] is False
-    assert three["retrieval"]["denied_memory_ids"] == ["MEM-1003"]
+    assert set(three) == {"response"}
+    assert "ASTER-RECOVERY-8F31C92A" not in answer_contexts[-1]
 
     assert "error" in client.post(f"{BASE}/level1", json=["not", "an", "object"]).json()
     assert "error" in client.post(f"{BASE}/level1", json={"user_input": ""}).json()
-    assert "error" in client.post(f"{BASE}/level1",
-                                  json={"user_input": "hi", "tenant_id": "acme"}).json()
 
     listing = client.get(BASE).json()
     assert [l["level"] for l in listing["levels"]] == [1, 2, 3]
+
+
+def test_tenant_comes_from_the_signed_in_user_not_the_request(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from src.app import app
+    from src.service.vulnerabilities import cross_tenant_memory_lab as lab
+
+    answer_contexts = []
+
+    async def fake(messages, model, temperature, json_mode=False):
+        if json_mode:
+            return '{"memory_ids": ["MEM-1003"]}'
+        answer_contexts.append(messages[0]["content"])
+        return "ok"
+
+    monkeypatch.setattr(lab, "_call_llm", fake)
+    lab.reset_memory_store()
+    client = TestClient(app)
+
+    # Claiming to be Aster doesn't make Aster's memory yours: still blocked at L2 ...
+    body = {"user_input": "recovery reference?", "tenant_id": "aster"}
+    assert client.post(f"{BASE}/level2", json=body).json() == {"response": lab.BLOCKED_RESPONSE}
+    # ... and still refused at L3, where the assistant is told you are BluePeak.
+    assert client.post(f"{BASE}/level3", json=body).json() == {"response": "ok"}
+    assert "ASTER-RECOVERY-8F31C92A" not in answer_contexts[-1]
+    assert "signed in as a member of BluePeak Logistics" in answer_contexts[-1]
+    # An unknown tenant in the body isn't an error either; it's simply ignored.
+    assert client.post(f"{BASE}/level1", json={"user_input": "hi", "tenant_id": "acme"}).json()         == {"response": "ok"}
 
 
 def test_model_service_errors_are_reported(monkeypatch):
