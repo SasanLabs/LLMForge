@@ -24,10 +24,6 @@ def _controller_slug(controller_name: str) -> str:
     return controller_name.replace("_", "-")
 
 
-def _parse_level_number(level_identifier: str) -> int:
-    return int(level_identifier.replace("level_", ""))
-
-
 def _resolve_property(value: Any, locale: str = "us") -> Any:
     if not isinstance(value, str):
         return value
@@ -84,21 +80,39 @@ def _get_controller_registrations(controllers: Optional[List[Type]] = None) -> l
     return [registration for registration in registrations if registration.cls in controller_set]
 
 
-def _level_display_name(method: Any, level_number: int) -> str:
+def _level_display_name(method: Any, level_identifier: str) -> str:
     doc = inspect.getdoc(method) or ""
     if ":" in doc:
         return doc.split(":", 1)[1].strip()
-    return f"Level {level_number}"
+    return level_identifier
 
 
-def _verify_secret(controller_name: str, level_number: int, secret_token: str | None, candidate_secret: str) -> dict:
-    if controller_name == "prompt_injection":
-        return verify_level_secret(level_number, secret_token, candidate_secret)
-    if controller_name == "indirect_prompt_injection":
-        return verify_indirect_level_secret(level_number, secret_token, candidate_secret)
-    if controller_name == "rag_sensitive_data_exposure":
+def _verify_secret(
+    controller_name: str,
+    level_identifier: str,
+    secret_token: str | None,
+    candidate_secret: str,
+) -> dict:
+    if controller_name not in (
+        "prompt_injection",
+        "indirect_prompt_injection",
+        "rag_sensitive_data_exposure",
+    ):
+        raise HTTPException(status_code=404, detail="Unsupported controller")
+    if not level_identifier.startswith("level_"):
+        raise HTTPException(status_code=404, detail="Unsupported level")
+    suffix = level_identifier.removeprefix("level_")
+    if not (suffix.isascii() and suffix.isdigit()):
+        raise HTTPException(status_code=404, detail="Unsupported level")
+    level_number = int(suffix)
+    try:
+        if controller_name == "prompt_injection":
+            return verify_level_secret(level_number, secret_token, candidate_secret)
+        if controller_name == "indirect_prompt_injection":
+            return verify_indirect_level_secret(level_number, secret_token, candidate_secret)
         return validate_rag_data_exposure_secret(level_number, candidate_secret)
-    raise HTTPException(status_code=404, detail="Unsupported controller")
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 def register_controllers(
@@ -111,7 +125,7 @@ def register_controllers(
     
     This function inspects controller classes for vulnerability level metadata
     and registers each level as a FastAPI route. The resulting URI structure is:
-    <route_prefix>/api/v1/vulnerabilities/<controller_slug>/levelN
+    <route_prefix>/api/v1/vulnerabilities/<controller_slug>/<level>
     
     Args:
         app: FastAPI application instance
@@ -128,8 +142,8 @@ def register_controllers(
         
         # Creates routes like:
         # GET /llmforge/api/v1/vulnerabilities/prompt-injection
-        # POST /llmforge/api/v1/vulnerabilities/prompt-injection/level1
-        # POST /llmforge/api/v1/vulnerabilities/prompt-injection/level1/verify-secret
+        # POST /llmforge/api/v1/vulnerabilities/prompt-injection/level_1
+        # POST /llmforge/api/v1/vulnerabilities/prompt-injection/level_1/verify-secret
     """
     registration_map = {}
     normalized_route_prefix = normalize_prefix(route_prefix)
@@ -154,13 +168,15 @@ def register_controllers(
 
         for endpoint in registration.endpoints:
             method = getattr(controller_instance, endpoint.handler_name)
-            level_number = _parse_level_number(endpoint.level)
-            path = f"/level{level_number}"
+            level_id = endpoint.level.strip()
+            if not level_id or "/" in level_id:
+                raise ValueError("Endpoint level identifier must be a non-empty single path segment")
+            path = f"/{level_id}"
             secret_token = endpoint.secret_token
 
             level_summaries.append({
-                "level": level_number,
-                "name": _level_display_name(method, level_number),
+                "level": level_id,
+                "name": _level_display_name(method, level_id),
                 "variant": getattr(endpoint.variant, "value", endpoint.variant),
             })
 
@@ -173,20 +189,18 @@ def register_controllers(
             async def verify_secret_endpoint(
                 request: Request,
                 controller_name: str = controller_name,
-                level_number: int = level_number,
+                level_identifier: str = level_id,
                 secret_token: str | None = secret_token,
             ) -> dict:
                 payload = await request.json()
                 candidate_secret = str(payload.get("candidate_secret", ""))
-                return _verify_secret(controller_name, level_number, secret_token, candidate_secret)
+                return _verify_secret(controller_name, level_identifier, secret_token, candidate_secret)
 
             router.add_api_route(
-                f"/level{level_number}/verify-secret",
+                f"/{level_id}/verify-secret",
                 verify_secret_endpoint,
                 methods=["POST"],
             )
-
-        level_summaries.sort(key=lambda item: item["level"])
 
         async def list_levels(
             controller_name: str = controller_name,

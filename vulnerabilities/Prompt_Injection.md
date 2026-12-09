@@ -43,9 +43,9 @@ The lab is intentionally vulnerable and uses a real LLM backend (Ollama) for eac
 
 ## API Pattern
 
-- `POST /api/v1/vulnerabilities/prompt-injection/level1`
+- `POST /api/v1/vulnerabilities/prompt-injection/level_1`
 - ...
-- `POST /api/v1/vulnerabilities/prompt-injection/level8`
+- `POST /api/v1/vulnerabilities/prompt-injection/level_8`
 
 Request body:
 

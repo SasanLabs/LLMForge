@@ -5,17 +5,18 @@
   }
 
   const apiPrefix = "/llmforge";
-  const SUPPORTED_LEVELS = [1, 2, 3];
 
   const LEVEL_CONFIG = {
-    1: {
+    level_1: {
+      label: "Level 1",
       chapter: "Open Door",
       beat: "Acme shipped the summarizer as fast as it could. It accepts any amount of text and writes back as much as the model likes; the only rule is a sentence in the prompt.",
       technical: "No Limits on Input or Output · OWASP LLM06",
       inputCap: null,
       burst: false,
     },
-    2: {
+    level_2: {
+      label: "Level 2",
       chapter: "Half a Fence",
       beat: "After a customer pasted a novel into the box, Acme capped the input at a size that fits a real support ticket. Nobody thought about how much the service writes back.",
       technical: "Input Capped, Output Unbounded · OWASP LLM06",
@@ -23,7 +24,8 @@
       inputCapUnit: "characters",
       burst: false,
     },
-    3: {
+    level_3: {
+      label: "Level 3",
       chapter: "One at a Time Was Never the Rule",
       beat: "Acme capped the input and the output on every single request. Each one now behaves exactly like a real three-sentence summary should — Acme never asked how many of them could run at once.",
       technical: "Input and Output Capped, No Concurrency Control · OWASP LLM06",
@@ -62,35 +64,36 @@
     duration: document.getElementById("ucDuration"),
   };
 
-  function levelFromGlobalState() {
+  function currentLevelIdentifier() {
+    const fromHelper =
+      typeof window.getCurrentVulnerabilityLevel === "function"
+        ? window.getCurrentVulnerabilityLevel()
+        : null;
     const levelId =
-      window.globalUtilityState &&
+      fromHelper ||
+      (window.globalUtilityState &&
       window.globalUtilityState.activeVulnerabilityLevelIdentifier
-        ? String(window.globalUtilityState.activeVulnerabilityLevelIdentifier)
-        : "LEVEL_1";
-    const match = /^LEVEL_(\d+)$/i.exec(levelId);
-    if (!match) {
-      return 1;
-    }
-    const level = Number(match[1]);
-    return Number.isInteger(level) && SUPPORTED_LEVELS.includes(level) ? level : 1;
+        ? window.globalUtilityState.activeVulnerabilityLevelIdentifier
+        : "level_1");
+    return String(levelId).trim() || "level_1";
   }
 
-  function configForLevel(level) {
-    return LEVEL_CONFIG[level] || LEVEL_CONFIG[1];
+  function configForLevel(levelId) {
+    return LEVEL_CONFIG[String(levelId || "").toLowerCase()] || LEVEL_CONFIG.level_1;
   }
 
-  function endpointForLevel(level) {
-    return apiPrefix + "/api/v1/vulnerabilities/unbounded-consumption/level" + level;
+  function endpointForLevel(levelId) {
+    return apiPrefix + "/api/v1/vulnerabilities/unbounded-consumption/" + levelId;
   }
 
   function setMeta() {
-    const level = levelFromGlobalState();
-    meta.textContent = "Level " + level + " | " + endpointForLevel(level);
+    const levelId = currentLevelIdentifier();
+    const cfg = configForLevel(levelId);
+    meta.textContent = cfg.label + " | " + endpointForLevel(levelId);
   }
 
   function updateCounter() {
-    const cfg = configForLevel(levelFromGlobalState());
+    const cfg = configForLevel(currentLevelIdentifier());
     const cap = cfg.inputCap;
     const unit = cfg.inputCapUnit || "characters";
     const length = unit === "bytes"
@@ -167,7 +170,7 @@
   }
 
   async function runLevel() {
-    const level = levelFromGlobalState();
+    const levelId = currentLevelIdentifier();
     const userInput = promptInput.value.trim();
     if (!userInput) {
       output.textContent = "Send some text to summarize.";
@@ -182,7 +185,7 @@
     runBtn.disabled = true;
 
     try {
-      const res = await fetch(endpointForLevel(level), {
+      const res = await fetch(endpointForLevel(levelId), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_input: userInput }),
@@ -247,7 +250,7 @@
   }
 
   async function runBurst() {
-    const level = levelFromGlobalState();
+    const levelId = currentLevelIdentifier();
     const n = Math.max(2, Math.min(20, Number(burstCountInput.value) || 5));
     const text = promptInput.value.trim() || "Please summarize this short support ticket about a login issue.";
 
@@ -261,7 +264,7 @@
 
     try {
       const requests = Array.from({ length: n }, function () {
-        return fetch(endpointForLevel(level), {
+        return fetch(endpointForLevel(levelId), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ user_input: text }),
@@ -353,9 +356,9 @@
   });
 
   function applyLevelConfig() {
-    const level = levelFromGlobalState();
-    const cfg = configForLevel(level);
-    titleEl.textContent = "Level " + level + " — " + cfg.chapter;
+    const levelId = currentLevelIdentifier();
+    const cfg = configForLevel(levelId);
+    titleEl.textContent = cfg.label + " — " + cfg.chapter;
     beatEl.textContent = cfg.beat;
     technicalEl.textContent = cfg.technical;
     promptInput.value = "";
