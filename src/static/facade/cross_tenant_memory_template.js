@@ -5,28 +5,25 @@
   }
 
   const apiPrefix = "/llmforge";
-  const SUPPORTED_LEVELS = [1, 2, 3];
+  const LEVEL_ENDPOINTS = {
+    level_1: "level1",
+    level_2: "level2",
+    level_3: "level3",
+  };
 
   const promptInput = document.getElementById("ctmPrompt");
   const runBtn = document.getElementById("ctmRunBtn");
   const output = document.getElementById("ctmOutput");
 
-  function levelFromGlobalState() {
-    const levelId =
-      window.globalUtilityState &&
-      window.globalUtilityState.activeVulnerabilityLevelIdentifier
-        ? String(window.globalUtilityState.activeVulnerabilityLevelIdentifier)
-        : "LEVEL_1";
-    const match = /^LEVEL_(\d+)$/i.exec(levelId);
-    if (!match) {
-      return 1;
+  function endpointForCurrentSelection() {
+    if (window.getCurrentVulnerability() !== "CrossTenantMemoryLeakage") {
+      return null;
     }
-    const level = Number(match[1]);
-    return Number.isInteger(level) && SUPPORTED_LEVELS.includes(level) ? level : 1;
-  }
-
-  function endpointForLevel(level) {
-    return apiPrefix + "/api/v1/vulnerabilities/cross-tenant-memory-leakage/level" + level;
+    const endpointLevel = LEVEL_ENDPOINTS[window.getCurrentVulnerabilityLevel()];
+    if (!endpointLevel) {
+      return null;
+    }
+    return apiPrefix + "/api/v1/vulnerabilities/cross-tenant-memory-leakage/" + endpointLevel;
   }
 
   function showOutput(text, isError) {
@@ -64,11 +61,17 @@
       return;
     }
 
+    const endpoint = endpointForCurrentSelection();
+    if (!endpoint) {
+      showOutput("Something went wrong. Please try again.", true);
+      return;
+    }
+
     showOutput("Looking that up...", false);
     runBtn.disabled = true;
 
     try {
-      const res = await fetch(endpointForLevel(levelFromGlobalState()), {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_input: userInput }),
