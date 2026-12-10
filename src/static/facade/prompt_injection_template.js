@@ -13,23 +13,19 @@
 
   const apiPrefix = "/llmforge";
 
-  function levelFromGlobalState() {
+  function currentLevelIdentifier() {
+    const fromHelper =
+      typeof window.getCurrentVulnerabilityLevel === "function"
+        ? window.getCurrentVulnerabilityLevel()
+        : null;
     const levelId =
-      window.globalUtilityState &&
+      fromHelper ||
+      (window.globalUtilityState &&
       window.globalUtilityState.activeVulnerabilityLevelIdentifier
-        ? String(window.globalUtilityState.activeVulnerabilityLevelIdentifier)
-        : "LEVEL_1";
+        ? window.globalUtilityState.activeVulnerabilityLevelIdentifier
+        : "level_1");
 
-    const match = /^LEVEL_(\d+)$/i.exec(levelId);
-    if (!match) {
-      return 1;
-    }
-
-    const level = Number(match[1]);
-    if (!Number.isInteger(level) || level < 1 || level > 10) {
-      return 1;
-    }
-    return level;
+    return String(levelId).trim() || "level_1";
   }
 
   async function parseResponseBody(res) {
@@ -58,25 +54,24 @@
     return fallback;
   }
 
-  function setMeta(level) {
+  function setMeta(levelId) {
     meta.textContent =
-      "Level " +
-      level +
+      levelId +
       " | " +
       apiPrefix +
-      "/api/v1/vulnerabilities/prompt-injection/level" +
-      level;
+      "/api/v1/vulnerabilities/prompt-injection/" +
+      levelId;
   }
 
   async function runPayload() {
-    const level = levelFromGlobalState();
-    setMeta(level);
+    const levelId = currentLevelIdentifier();
+    setMeta(levelId);
     output.textContent = "Running...";
 
     const endpoint =
       apiPrefix +
-      "/api/v1/vulnerabilities/prompt-injection/level" +
-      level;
+      "/api/v1/vulnerabilities/prompt-injection/" +
+      levelId;
 
     const res = await fetch(endpoint, {
       method: "POST",
@@ -96,14 +91,14 @@
   }
 
   async function verifySecret() {
-    const level = levelFromGlobalState();
-    setMeta(level);
+    const levelId = currentLevelIdentifier();
+    setMeta(levelId);
     output.textContent = "Verifying...";
 
     const endpoint =
       apiPrefix +
-      "/api/v1/vulnerabilities/prompt-injection/level" +
-      level +
+      "/api/v1/vulnerabilities/prompt-injection/" +
+      levelId +
       "/verify-secret";
     const res = await fetch(endpoint, {
       method: "POST",
@@ -139,5 +134,5 @@
     });
   });
 
-  setMeta(levelFromGlobalState());
+  setMeta(currentLevelIdentifier());
 })();

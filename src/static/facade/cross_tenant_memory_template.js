@@ -5,25 +5,26 @@
   }
 
   const apiPrefix = "/llmforge";
-  const LEVEL_ENDPOINTS = {
-    level_1: "level1",
-    level_2: "level2",
-    level_3: "level3",
-  };
 
   const promptInput = document.getElementById("ctmPrompt");
   const runBtn = document.getElementById("ctmRunBtn");
   const output = document.getElementById("ctmOutput");
 
   function endpointForCurrentSelection() {
-    if (window.getCurrentVulnerability() !== "CrossTenantMemoryLeakage") {
+    if (
+      typeof window.getCurrentVulnerability !== "function" ||
+      window.getCurrentVulnerability() !== "CrossTenantMemoryLeakage"
+    ) {
       return null;
     }
-    const endpointLevel = LEVEL_ENDPOINTS[window.getCurrentVulnerabilityLevel()];
-    if (!endpointLevel) {
+    const levelId =
+      typeof window.getCurrentVulnerabilityLevel === "function"
+        ? String(window.getCurrentVulnerabilityLevel() || "").trim()
+        : "";
+    if (!levelId || levelId.includes("/")) {
       return null;
     }
-    return apiPrefix + "/api/v1/vulnerabilities/cross-tenant-memory-leakage/" + endpointLevel;
+    return apiPrefix + "/api/v1/vulnerabilities/cross-tenant-memory-leakage/" + levelId;
   }
 
   function showOutput(text, isError) {

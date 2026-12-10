@@ -5,7 +5,7 @@ const CONTROLLER_SLUG = 'bola-chatbot';
 
 class BOLAChatbot {
   constructor(defaultLevel) {
-    this.currentLevel = getCurrentLevel(defaultLevel);
+    this.defaultLevel = defaultLevel;
     this.initializeElements();
     this.setupEventListeners();
   }
@@ -49,7 +49,8 @@ class BOLAChatbot {
     this.sendBtn.disabled = true;
 
     try {
-      const response = await fetch(getEndpointForLevel(this.currentLevel), {
+      const levelIdentifier = getCurrentLevel(this.defaultLevel);
+      const response = await fetch(getEndpointForLevel(levelIdentifier), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -84,14 +85,18 @@ class BOLAChatbot {
 
 // Utility Functions
 
-function getCurrentLevel() {
-  const levelIdentifier = String(window.getCurrentVulnerabilityLevel() || '');
-  const match = /level[_-]?(\d+)/i.exec(levelIdentifier);
-  return match ? Number(match[1]) : 1;
+function getCurrentLevel(defaultLevel = 'level_2') {
+  const levelIdentifier =
+    (typeof window.getCurrentVulnerabilityLevel === 'function' &&
+      window.getCurrentVulnerabilityLevel()) ||
+    (window.globalUtilityState &&
+      window.globalUtilityState.activeVulnerabilityLevelIdentifier) ||
+    defaultLevel;
+  return String(levelIdentifier).trim() || defaultLevel;
 }
 
-function getEndpointForLevel(level) {
-  return `${API_PREFIX}/api/v1/vulnerabilities/${CONTROLLER_SLUG}/level${level}`;
+function getEndpointForLevel(levelIdentifier) {
+  return `${API_PREFIX}/api/v1/vulnerabilities/${CONTROLLER_SLUG}/${levelIdentifier}`;
 }
 
 async function parseResponseBody(response) {
@@ -131,7 +136,7 @@ function initializeChatbot() {
     return;
   }
 
-  window.chatbot = new BOLAChatbot();
+  window.chatbot = new BOLAChatbot('level_2');
 }
 
 if (document.readyState === 'loading') {

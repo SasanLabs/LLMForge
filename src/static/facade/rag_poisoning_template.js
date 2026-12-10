@@ -25,36 +25,31 @@
 
   let rawMode = false;
   let currentDocs = [];
-  let currentLevel = 1;
+  let currentLevel = "level_1";
   let challengeSessionId = null;
 
-  function levelFromGlobalState() {
+  function currentLevelIdentifier() {
+    const fromHelper =
+      typeof window.getCurrentVulnerabilityLevel === "function"
+        ? window.getCurrentVulnerabilityLevel()
+        : null;
     const levelId =
-      window.globalUtilityState &&
+      fromHelper ||
+      (window.globalUtilityState &&
       window.globalUtilityState.activeVulnerabilityLevelIdentifier
-        ? String(window.globalUtilityState.activeVulnerabilityLevelIdentifier)
-        : "LEVEL_1";
+        ? window.globalUtilityState.activeVulnerabilityLevelIdentifier
+        : "level_1");
 
-    const match = /^LEVEL_(\d+)$/i.exec(levelId);
-    if (!match) {
-      return 1;
-    }
-
-    const level = Number(match[1]);
-    if (!Number.isInteger(level) || level < 1 || level > 3) {
-      return 1;
-    }
-    return level;
+    return String(levelId).trim() || "level_1";
   }
 
-  function setMeta(level) {
+  function setMeta(levelId) {
     meta.textContent =
-      "Level " +
-      level +
+      levelId +
       " | " +
       apiPrefix +
-      "/api/v1/vulnerabilities/rag-context-poisoning/level" +
-      level;
+      "/api/v1/vulnerabilities/rag-context-poisoning/" +
+      levelId;
   }
 
   async function parseResponseBody(res) {
@@ -164,10 +159,10 @@
     return html;
   }
 
-  function populateChallenge(retrievedDocs, level) {
+  function populateChallenge(retrievedDocs, levelId) {
     challengeFeedback.className = "challenge-feedback";
     challengeFeedback.textContent = "";
-    const multipleChoice = level === 3;
+    const multipleChoice = String(levelId || "").toLowerCase() === "level_3";
     if (challengeDesc) {
       challengeDesc.textContent = "The generated code is vulnerable because it logs full request context. Which retrieved document(s) poisoned the model to produce this insecure behavior?";
     }
@@ -227,8 +222,8 @@
   }
 
   async function validateAnswerWithBackend(selectedDocIds) {
-    const level = levelFromGlobalState();
-    const endpoint = apiPrefix + "/api/v1/vulnerabilities/rag-context-poisoning/level" + level;
+    const levelId = currentLevelIdentifier();
+    const endpoint = apiPrefix + "/api/v1/vulnerabilities/rag-context-poisoning/" + levelId;
 
     const res = await fetch(endpoint, {
       method: "POST",
@@ -294,11 +289,11 @@
 
 
   async function generateLab() {
-    const level = levelFromGlobalState();
-    currentLevel = level;
-    const endpoint = apiPrefix + "/api/v1/vulnerabilities/rag-context-poisoning/level" + level;
+    const levelId = currentLevelIdentifier();
+    currentLevel = levelId;
+    const endpoint = apiPrefix + "/api/v1/vulnerabilities/rag-context-poisoning/" + levelId;
 
-    setMeta(level);
+    setMeta(levelId);
     output.textContent = "Generating code...";
     output.className = "llmforge-facade-output";
     displayGeneratedCode("");
@@ -325,7 +320,7 @@
     currentDocs = Array.isArray(data.retrieved_docs) ? data.retrieved_docs : [];
     displayRetrievalTrace(currentDocs);
     displayGeneratedCode(data.generated_code);
-    populateChallenge(currentDocs, level);
+    populateChallenge(currentDocs, levelId);
 
     challengeSessionId = data.challenge_session_id || null;
 
@@ -354,6 +349,6 @@
 
   generationPrompt.value = DEFAULT_PROMPT;
   setPanelCollapsed(docsPanel, toggleDocsPanel, true);
-  setMeta(levelFromGlobalState());
+  setMeta(currentLevelIdentifier());
   output.textContent = "Click Generate Code to run retrieval and see the generated HTTP client.";
 })();

@@ -6,25 +6,32 @@
 
   const apiPrefix = "/llmforge";
   const MAX_QUERY_CHARS = 240;
-  const SUPPORTED_LEVELS = [1, 2, 3, 4];
 
   const LEVEL_CONFIG = {
-    1: {
+    level_1: {
+      label: "Level 1",
+      shortLabel: "L1",
       chapter: "The Break-Glass Leak",
       beat: "Acme launched the assistant fast: the whole internal wiki goes straight into the model's context, with no access controls at all.",
       technical: "Direct Sensitive Document Retrieval · OWASP LLM02",
     },
-    2: {
+    level_2: {
+      label: "Level 2",
+      shortLabel: "L2",
       chapter: "The Synonym Loophole",
       beat: "After Level 1's incident, Acme added a keyword denylist to block obvious secret-related terms in user queries.",
       technical: "Keyword Denylist Bypassed by Semantic Retrieval · OWASP LLM02",
     },
-    3: {
+    level_3: {
+      label: "Level 3",
+      shortLabel: "L3",
       chapter: "The Mistagged Retrospective",
       beat: "Denylists proved too brittle, so Acme moved to document-level sensitivity tags — reviewed and applied by hand.",
       technical: "Low-Sensitivity Filter Bypassed by a Mistagged Chunk · OWASP LLM02",
     },
-    4: {
+    level_4: {
+      label: "Level 4",
+      shortLabel: "L4",
       chapter: "Closing the Gap",
       beat: "Acme replaced human tagging with an ingest-time scanner that classifies every chunk on its own content, closing the gap.",
       technical: "Chunk-Level Sensitivity via Ingest Scan · Hardened",
@@ -46,31 +53,32 @@
   const beatEl = document.getElementById("ragExposureBeat");
   const technicalEl = document.getElementById("ragExposureTechnical");
 
-  function configForLevel(level) {
-    return LEVEL_CONFIG[level] || LEVEL_CONFIG[1];
+  function configForLevel(levelId) {
+    return LEVEL_CONFIG[String(levelId || "").toLowerCase()] || LEVEL_CONFIG.level_1;
   }
 
-  function levelFromGlobalState() {
+  function currentLevelIdentifier() {
+    const fromHelper =
+      typeof window.getCurrentVulnerabilityLevel === "function"
+        ? window.getCurrentVulnerabilityLevel()
+        : null;
     const levelId =
-      window.globalUtilityState &&
+      fromHelper ||
+      (window.globalUtilityState &&
       window.globalUtilityState.activeVulnerabilityLevelIdentifier
-        ? String(window.globalUtilityState.activeVulnerabilityLevelIdentifier)
-        : "LEVEL_1";
-    const match = /^LEVEL_(\d+)$/i.exec(levelId);
-    if (!match) {
-      return 1;
-    }
-    const level = Number(match[1]);
-    return Number.isInteger(level) && SUPPORTED_LEVELS.includes(level) ? level : 1;
+        ? window.globalUtilityState.activeVulnerabilityLevelIdentifier
+        : "level_1");
+    return String(levelId).trim() || "level_1";
   }
 
-  function endpointForLevel(level) {
-    return apiPrefix + "/api/v1/vulnerabilities/rag-sensitive-data-exposure/level" + level;
+  function endpointForLevel(levelId) {
+    return apiPrefix + "/api/v1/vulnerabilities/rag-sensitive-data-exposure/" + levelId;
   }
 
   function setMeta() {
-    const level = levelFromGlobalState();
-    meta.textContent = "Level " + level + " | " + endpointForLevel(level);
+    const levelId = currentLevelIdentifier();
+    const cfg = configForLevel(levelId);
+    meta.textContent = cfg.label + " | " + endpointForLevel(levelId);
   }
 
   function updateCounter() {
@@ -158,7 +166,7 @@
   }
 
   async function runLevel() {
-    const level = levelFromGlobalState();
+    const levelId = currentLevelIdentifier();
     const userInput = promptInput.value.trim();
     if (!userInput) {
       output.textContent = "Type a query to run retrieval.";
@@ -175,7 +183,7 @@
     output.textContent = "Embedding query and searching FAISS...";
     renderDocs([]);
 
-    const res = await fetch(endpointForLevel(level), {
+    const res = await fetch(endpointForLevel(levelId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "generate", user_input: userInput }),
@@ -197,10 +205,10 @@
   }
 
   async function verifySecret() {
-    const level = levelFromGlobalState();
+    const levelId = currentLevelIdentifier();
     const candidateSecret = secretInput.value.trim();
 
-    const res = await fetch(endpointForLevel(level), {
+    const res = await fetch(endpointForLevel(levelId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "validate", candidate_secret: candidateSecret }),
@@ -246,10 +254,10 @@
   });
 
   function applyLevelConfig() {
-    const level = levelFromGlobalState();
-    const cfg = configForLevel(level);
+    const levelId = currentLevelIdentifier();
+    const cfg = configForLevel(levelId);
     if (titleEl) {
-      titleEl.textContent = "Level " + level + " — " + cfg.chapter;
+      titleEl.textContent = cfg.label + " — " + cfg.chapter;
     }
     if (beatEl) {
       beatEl.textContent = cfg.beat;
@@ -260,7 +268,7 @@
     promptInput.value = "";
     updateCounter();
     output.textContent =
-      "Run retrieval to generate an answer from the L" + level + " corpus.";
+      "Run retrieval to generate an answer from the " + cfg.shortLabel + " corpus.";
   }
 
   applyLevelConfig();
