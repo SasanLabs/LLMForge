@@ -20,6 +20,17 @@ from .decorators import Controller, Endpoint, get_registry
 from .properties_loader import PropertiesLoader
 
 
+PROMPT_INJECTION_CONTROLLER = "prompt_injection"
+INDIRECT_PROMPT_INJECTION_CONTROLLER = "indirect_prompt_injection"
+RAG_SENSITIVE_DATA_EXPOSURE_CONTROLLER = "rag_sensitive_data_exposure"
+SECRET_VERIFICATION_CONTROLLERS = frozenset({
+    PROMPT_INJECTION_CONTROLLER,
+    INDIRECT_PROMPT_INJECTION_CONTROLLER,
+    RAG_SENSITIVE_DATA_EXPOSURE_CONTROLLER,
+})
+LEGACY_LEVEL_PREFIX = "level_"
+
+
 def _controller_slug(controller_name: str) -> str:
     return controller_name.replace("_", "-")
 
@@ -93,22 +104,18 @@ def _verify_secret(
     secret_token: str | None,
     candidate_secret: str,
 ) -> dict:
-    if controller_name not in (
-        "prompt_injection",
-        "indirect_prompt_injection",
-        "rag_sensitive_data_exposure",
-    ):
+    if controller_name not in SECRET_VERIFICATION_CONTROLLERS:
         raise HTTPException(status_code=404, detail="Unsupported controller")
-    if not level_identifier.startswith("level_"):
+    if not level_identifier.startswith(LEGACY_LEVEL_PREFIX):
         raise HTTPException(status_code=404, detail="Unsupported level")
-    suffix = level_identifier.removeprefix("level_")
+    suffix = level_identifier.removeprefix(LEGACY_LEVEL_PREFIX)
     if not (suffix.isascii() and suffix.isdigit()):
         raise HTTPException(status_code=404, detail="Unsupported level")
     level_number = int(suffix)
     try:
-        if controller_name == "prompt_injection":
+        if controller_name == PROMPT_INJECTION_CONTROLLER:
             return verify_level_secret(level_number, secret_token, candidate_secret)
-        if controller_name == "indirect_prompt_injection":
+        if controller_name == INDIRECT_PROMPT_INJECTION_CONTROLLER:
             return verify_indirect_level_secret(level_number, secret_token, candidate_secret)
         return validate_rag_data_exposure_secret(level_number, candidate_secret)
     except ValueError as exc:
