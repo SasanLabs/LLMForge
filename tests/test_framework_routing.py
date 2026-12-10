@@ -248,7 +248,7 @@ def test_canonical_endpoints_execute_on_registered_controllers(monkeypatch):
     assert isinstance(poison_resp.json(), dict)
 
 
-@pytest.mark.parametrize("bad_id", ["1", "level_١", "level_secure", "level_"])
+@pytest.mark.parametrize("bad_id", ["1", "level_١", "level_secure", "level_", "level_" + "1" * 4301])
 def test_verify_secret_rejects_non_canonical_level_identifiers(bad_id):
     with pytest.raises(HTTPException) as exc:
         _verify_secret("prompt_injection", bad_id, None, "x")

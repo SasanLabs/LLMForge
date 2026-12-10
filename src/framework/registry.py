@@ -111,7 +111,10 @@ def _verify_secret(
     suffix = level_identifier.removeprefix(LEGACY_LEVEL_PREFIX)
     if not (suffix.isascii() and suffix.isdigit()):
         raise HTTPException(status_code=404, detail="Unsupported level")
-    level_number = int(suffix)
+    try:
+        level_number = int(suffix)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Unsupported level") from exc
     try:
         if controller_name == PROMPT_INJECTION_CONTROLLER:
             return verify_level_secret(level_number, secret_token, candidate_secret)
