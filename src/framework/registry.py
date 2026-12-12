@@ -178,9 +178,12 @@ def register_controllers(
 
         for endpoint in registration.endpoints:
             method = getattr(controller_instance, endpoint.handler_name)
-            level_id = endpoint.level.strip()
-            if not level_id or "/" in level_id:
-                raise ValueError("Endpoint level identifier must be a non-empty single path segment")
+            level_id = endpoint.level
+            if not level_id or level_id != level_id.strip() or "/" in level_id:
+                raise ValueError(
+                    "Endpoint level identifier must be a non-empty single path segment "
+                    "without leading or trailing whitespace"
+                )
             path = f"/{level_id}"
             secret_token = endpoint.secret_token
 

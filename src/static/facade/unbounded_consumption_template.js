@@ -75,7 +75,7 @@
       window.globalUtilityState.activeVulnerabilityLevelIdentifier
         ? window.globalUtilityState.activeVulnerabilityLevelIdentifier
         : "level_1");
-    return String(levelId).trim() || "level_1";
+    return levelId;
   }
 
   function configForLevel(levelId) {

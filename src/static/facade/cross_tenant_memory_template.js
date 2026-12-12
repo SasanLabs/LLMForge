@@ -19,7 +19,7 @@
     }
     const levelId =
       typeof window.getCurrentVulnerabilityLevel === "function"
-        ? String(window.getCurrentVulnerabilityLevel() || "").trim()
+        ? window.getCurrentVulnerabilityLevel()
         : "";
     if (!levelId || levelId.includes("/")) {
       return null;

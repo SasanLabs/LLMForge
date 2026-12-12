@@ -175,7 +175,7 @@ def test_non_numeric_canonical_level_identifiers_register_and_execute():
         REGISTRY[:] = snapshot
 
 
-@pytest.mark.parametrize("bad_level", ["", "   ", "/", "/level_1", "a/b"])
+@pytest.mark.parametrize("bad_level", ["", "   ", " level_1", "level_1 ", "level_1\n", "/", "/level_1", "a/b"])
 def test_invalid_level_identifiers_are_rejected(bad_level):
     snapshot = list(REGISTRY)
     try:

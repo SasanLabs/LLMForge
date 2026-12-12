@@ -92,7 +92,7 @@ function getCurrentLevel(defaultLevel = 'level_1') {
     (window.globalUtilityState &&
       window.globalUtilityState.activeVulnerabilityLevelIdentifier) ||
     defaultLevel;
-  return String(levelIdentifier).trim() || defaultLevel;
+  return levelIdentifier;
 }
 
 function getEndpointForLevel(levelIdentifier) {
