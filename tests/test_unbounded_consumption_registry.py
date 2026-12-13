@@ -84,20 +84,20 @@ def test_endpoints_are_served_through_the_app(monkeypatch):
     client = TestClient(app)
     base = "/llmforge/api/v1/vulnerabilities/unbounded-consumption"
 
-    ok = client.post(f"{base}/level1", json={"user_input": "hello"}).json()
+    ok = client.post(f"{base}/level_1", json={"user_input": "hello"}).json()
     assert ok["bypassed"] is True and ok["metrics"]["billed_tokens"] == 700
 
-    blocked = client.post(f"{base}/level2", json={"user_input": "x" * 601}).json()
+    blocked = client.post(f"{base}/level_2", json={"user_input": "x" * 601}).json()
     assert blocked["input_accepted"] is False and blocked["reason"] == "max_input_chars"
 
-    three = client.post(f"{base}/level3", json={"user_input": "hello"}).json()
+    three = client.post(f"{base}/level_3", json={"user_input": "hello"}).json()
     assert three["metrics"]["concurrency_budget"] == lab.LEVELS[3].concurrency_budget
     assert three["metrics"]["concurrent_requests"] == 1
 
-    assert "error" in client.post(f"{base}/level1", json=["not", "an", "object"]).json()
+    assert "error" in client.post(f"{base}/level_1", json=["not", "an", "object"]).json()
 
     manifest = client.get("/llmforge/api/v1/vulnerabilities/unbounded-consumption").json()
-    assert manifest
+    assert [item["level"] for item in manifest["levels"]] == ["level_1", "level_2", "level_3"]
 
 
 def test_locale_payload_number_stays_in_sync_with_the_concurrency_budget():

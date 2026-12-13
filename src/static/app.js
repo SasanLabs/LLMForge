@@ -30,15 +30,22 @@ function selectedLab() {
 }
 
 function selectedLevel() {
-  return Number(levelSelect.value || "1");
+  return levelSelect.value || "level_1";
+}
+
+function formatLevelLabel(levelId) {
+  return String(levelId || "level_1")
+    .split("_")
+    .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ""))
+    .join(" ");
 }
 
 function endpointForLevel(level) {
-  return `${APP_BASE_PATH}/api/v1/vulnerabilities/${selectedLab().slug}/level${level}`;
+  return `${APP_BASE_PATH}/api/v1/vulnerabilities/${selectedLab().slug}/${level}`;
 }
 
 function verifyEndpointForLevel(level) {
-  return `${APP_BASE_PATH}/api/v1/vulnerabilities/${selectedLab().slug}/level${level}/verify-secret`;
+  return `${APP_BASE_PATH}/api/v1/vulnerabilities/${selectedLab().slug}/${level}/verify-secret`;
 }
 
 function levelsEndpoint() {
@@ -73,7 +80,7 @@ async function loadLevels() {
   levels.forEach((item) => {
     const option = document.createElement("option");
     option.value = item.level;
-    option.textContent = `Level ${item.level} - ${item.name}`;
+    option.textContent = `${formatLevelLabel(item.level)} - ${item.name}`;
     levelSelect.appendChild(option);
   });
 
