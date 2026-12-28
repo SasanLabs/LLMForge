@@ -343,6 +343,39 @@ def get_facade_vulnerability_definitions(controllers: Optional[List[Type]] = Non
     return definitions
 
 
+def _positive_ids(ids: list[Optional[int]]) -> list[int]:
+    return sorted({i for i in ids if i is not None and i > 0})
+
+
+def get_dast_ground_truth(base_url: str, controllers: Optional[List[Type]] = None) -> List[Dict[str, Any]]:
+    """One row per attack vector, in the shape of VulnerableApp's /scanner/dast."""
+    rows = []
+    for registration in _get_controller_registrations(controllers):
+        slug = _controller_slug(registration.name)
+        for endpoint in registration.endpoints:
+            url = f"{base_url.rstrip('/')}{APP_BASE_PATH}/api/v1/vulnerabilities/{slug}/{endpoint.level}"
+            for vector in endpoint.attack_vectors:
+                types = list(dict.fromkeys(vector.vulnerability_exposed))
+                rows.append({
+                    "url": url,
+                    "variant": endpoint.variant.value,
+                    "method": endpoint.method,
+                    "protocol": "HTTP",
+                    "vulnerabilityTypes": [t.name for t in types],
+                    "cweIds": _positive_ids([t.get_cwe_id() for t in types]),
+                    "wascIds": _positive_ids([t.get_wasc_id() for t in types]),
+                    "vulnerabilities": [
+                        {
+                            "label": t.name,
+                            "cweIds": _positive_ids([t.get_cwe_id()]),
+                            "wascIds": _positive_ids([t.get_wasc_id()]),
+                        }
+                        for t in types
+                    ],
+                })
+    return rows
+
+
 def get_vulnerability_summary(module: Optional[Any] = None) -> Dict[str, Any]:
     """
     Generates a summary of all vulnerabilities and their levels.

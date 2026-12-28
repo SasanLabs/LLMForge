@@ -39,6 +39,7 @@ from .decorators import (
 from .registry import (
     register_controllers,
     get_facade_vulnerability_definitions,
+    get_dast_ground_truth,
     get_all_vulnerable_endpoints,
     get_vulnerable_controller_metadata,
     get_vulnerability_summary,
@@ -68,6 +69,7 @@ __all__ = [
     # Registry functions
     "register_controllers",
     "get_facade_vulnerability_definitions",
+    "get_dast_ground_truth",
     "get_all_vulnerable_endpoints",
     "get_vulnerable_controller_metadata",
     "get_vulnerability_summary",
