@@ -12,7 +12,13 @@ It's a deliberately vulnerable FastAPI application that plugs into the existing 
 Static, code-only vulnerable apps can't teach you how LLM-integrated systems fail. LLMForge fills that gap: each lab wires a real LLM into a deliberately weak pattern (a leaky system prompt, a keyword denylist, an LLM making authorization decisions, an unfiltered RAG pipeline) and challenges you to break it.
  
 LLMForge runs as part of the VulnerableApp ecosystem alongside the rest of the SasanLabs vulnerable app farm.
- 
+
+---
+
+## Demo
+
+![LLMForge Prompt Injection Lab Demo](docs/demos/prompt-injection-demo.gif)
+
 ---
  
 ## Vulnerability Labs
