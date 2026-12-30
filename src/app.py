@@ -1,7 +1,8 @@
+from html import escape
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from .controllers.facade_compat_controller import router as facade_compat_router
@@ -24,9 +25,11 @@ static_dir = Path(__file__).resolve().parent / "static"
 app.mount(f"{APP_BASE_PATH}/static", StaticFiles(directory=static_dir), name="static")
 
 
-@app.get(APP_BASE_PATH, include_in_schema=False)
-async def index_with_base_path() -> FileResponse:
-	return FileResponse(static_dir / "index.html")
+@app.get(APP_BASE_PATH or "/", include_in_schema=False)
+async def index_with_base_path() -> HTMLResponse:
+	html = (static_dir / "index.html").read_text(encoding="utf-8")
+	static_prefix = escape(f"{APP_BASE_PATH}/static/", quote=True)
+	return HTMLResponse(html.replace("./static/", static_prefix))
 
 
 # Register framework-based controllers
