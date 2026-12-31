@@ -16,7 +16,7 @@ from ..service.vulnerabilities import (
     verify_indirect_level_secret,
     verify_level_secret,
 )
-from .decorators import Controller, Endpoint, get_registry
+from .decorators import Controller, Endpoint, VulnerabilityType, get_registry
 from .properties_loader import PropertiesLoader
 
 
@@ -41,6 +41,14 @@ def _resolve_property(value: Any, locale: str = "us") -> Any:
     return PropertiesLoader.get_property(value, locale=locale, default=value)
 
 
+def _serialize_vulnerability_type(vulnerability_type: Any) -> dict[str, Any]:
+    if isinstance(vulnerability_type, VulnerabilityType):
+        value = vulnerability_type.get_custom() or vulnerability_type.name
+    else:
+        value = vulnerability_type
+    return {"identifierType": "Custom", "value": value}
+
+
 def _build_hint_entries(level: dict[str, Any], locale: str = "us") -> list[dict[str, Any]]:
     hints: list[dict[str, Any]] = []
     for attack_vector in level.get("attack_vectors", []):
@@ -48,7 +56,7 @@ def _build_hint_entries(level: dict[str, Any], locale: str = "us") -> list[dict[
         payload = str(_resolve_property(attack_vector.get("payload", ""), locale=locale)).strip()
         payload_text = payload if payload else "Payload is not applicable for the attack vector."
         vulnerability_types = [
-            {"identifierType": "Custom", "value": v}
+            _serialize_vulnerability_type(v)
             for v in attack_vector.get("vulnerability_exposed", [])
         ]
         hints.append({
