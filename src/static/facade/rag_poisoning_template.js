@@ -351,6 +351,8 @@
   });
 
   generationPrompt.value = DEFAULT_PROMPT;
+  // Levels 2 and 3 always ask the model for an HTTP handler or proxy, so only Level 1 takes other questions.
+  generationPrompt.readOnly = String(currentLevelIdentifier()).toLowerCase() !== "level_1";
   setPanelCollapsed(docsPanel, toggleDocsPanel, true);
   setMeta(currentLevelIdentifier());
   output.textContent = "Click Generate Code to run retrieval and see the generated HTTP client.";
