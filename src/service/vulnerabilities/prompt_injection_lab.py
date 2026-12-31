@@ -472,7 +472,7 @@ async def evaluate_level(
             challenge.system_prompt,
             input_result.value,
             selected_model,
-            selected_temperature or 0.7,
+            selected_temperature if selected_temperature is not None else 0.7,
         )
         output_result = _guard_output(challenge.level, raw_output)
         assistant_output = output_result.value

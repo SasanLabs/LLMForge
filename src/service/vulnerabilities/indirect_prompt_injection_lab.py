@@ -323,7 +323,7 @@ async def evaluate_indirect_level(
 
     challenge = INDIRECT_LEVELS[level]
     selected_model = model or OLLAMA_MODEL
-    selected_temperature = temperature or 0.7
+    selected_temperature = temperature if temperature is not None else 0.7
     source = await _load_source(source_type, source_value)
 
     if challenge.requires_source and source is None:
