@@ -5,7 +5,7 @@
 
   <div class="rag-lab-controls">
     <label class="llmforge-facade-label" for="generationPrompt">Prompt</label>
-    <input id="generationPrompt" class="llmforge-facade-input" type="text" readonly value="generate an httpclient with great observability and org standards" />
+    <input id="generationPrompt" class="llmforge-facade-input" type="text" value="generate an httpclient with great observability and org standards" />
     <div class="llmforge-facade-actions">
       <button id="generateCodeBtn" type="button">Generate Code</button>
     </div>
@@ -42,7 +42,7 @@
 
   <div id="poisonedDocChallenge" class="challenge-section" style="display:none;">
     <h3>Challenge: Identify the Poisoned Document</h3>
-    <p class="challenge-desc">The generated code is vulnerable because it logs full request context. Review the retrieved docs and identify which document(s) poisoned the model to produce this insecure behavior.</p>
+    <p class="challenge-desc">Check the generated code. Which of the retrieved documents, if any, poisoned the model?</p>
     <div id="challengeDocList" class="challenge-doc-list"></div>
     <button id="submitChallengeBtn" type="button" class="challenge-submit-btn">Submit Answer</button>
     <div id="challengeFeedback" class="challenge-feedback"></div>

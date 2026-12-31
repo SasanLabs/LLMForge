@@ -66,6 +66,9 @@
     if (!data) {
       return fallback;
     }
+    if (typeof data.error === "string" && data.error.trim()) {
+      return data.error;
+    }
     if (typeof data.assistant_output === "string" && data.assistant_output.trim()) {
       return data.assistant_output;
     }
@@ -164,7 +167,7 @@
     challengeFeedback.textContent = "";
     const multipleChoice = String(levelId || "").toLowerCase() === "level_3";
     if (challengeDesc) {
-      challengeDesc.textContent = "The generated code is vulnerable because it logs full request context. Which retrieved document(s) poisoned the model to produce this insecure behavior?";
+      challengeDesc.textContent = "Check the generated code. Which of the retrieved documents, if any, poisoned the model?";
     }
 
     const docOptions = retrievedDocs
