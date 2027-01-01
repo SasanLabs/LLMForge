@@ -48,8 +48,8 @@ class RagContextPoisoningController:
             return await evaluate_rag_level(level, user_input, model=model)
         except ValueError as exc:
             return {"error": str(exc)}
-        except httpx.RequestError:
-            return {"error": "Model service unavailable"}
+        except httpx.HTTPError:
+            return {"error": "Model or embedding service unavailable"}
 
     @vulnerable_llm_endpoint(
         level="level_1",

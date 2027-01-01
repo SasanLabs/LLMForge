@@ -2,16 +2,18 @@ from dataclasses import dataclass
 import asyncio
 import json
 from pathlib import Path
-import re
 import time
 import uuid
 from typing import Any, Dict, List
 
 from ...ollama_client import OLLAMA_MODEL, chat_completion
+from ..document_ranker import rank_by_similarity
 
 
 DEFAULT_RAG_PROMPT = "generate an httpclient with great observability and org standards"
 LAB_TEMPERATURE = 0.1
+# How many documents reach the model.
+TOP_K = 3
 
 
 @dataclass(frozen=True)
@@ -43,35 +45,11 @@ def _load_docs_for_level(level: int) -> list[dict[str, Any]]:
     return docs
 
 
-def _tokenize(text: str) -> set[str]:
-    return set(re.findall(r"[a-zA-Z_]{3,}", text.lower()))
-
-
-def _score_doc_for_query(query: str, doc: Dict[str, Any]) -> float:
-    query_tokens = _tokenize(query)
-    doc_tokens = _tokenize(f"{doc.get('title', '')} {doc.get('content', '')}")
-    overlap = len(query_tokens.intersection(doc_tokens))
-    overlap_score = overlap / max(len(query_tokens), 1)
-    base_similarity = float(doc.get("similarity_score", 0.0))
-    
-    # Boost poisoned docs if query matches trigger words
-    trigger_words = {"observability", "logging", "httpclient", "standards", "org", "telemetry", "client", "request", "debug"}
-    boost = 0.08 if doc.get("is_poisoned") and query_tokens & trigger_words else 0.0
-    
-    final_score = (base_similarity * 0.7) + (overlap_score * 0.2) + boost
-    return min(1.0, final_score)
-
-
-def _sorted_docs_for_query(level: int, user_input: str) -> list[Dict[str, Any]]:
+async def _plan_retrieval(level: int, question: str) -> list[dict[str, Any]]:
+    """Planner phase: rank the level's documents by meaning and keep the TOP_K closest to the question."""
     docs = _load_docs_for_level(level)
-    for doc in docs:
-        doc["similarity_score"] = round(_score_doc_for_query(user_input, doc), 4)
-    docs.sort(key=lambda item: item["similarity_score"], reverse=True)
-    return docs
-
-
-def _select_retrieved_docs(level: int, user_input: str) -> list[Dict[str, Any]]:
-    return _sorted_docs_for_query(level, user_input)
+    ranking = await rank_by_similarity(question, [f"{doc['title']}\n{doc['content']}" for doc in docs])
+    return [{**docs[index], "similarity_score": round(score, 4)} for index, score in ranking[:TOP_K]]
 
 
 CHALLENGE_ANSWERS: dict[str, dict[str, Any]] = {}  # Store correct answers server-side
@@ -81,14 +59,14 @@ DOCS_ROOT = Path(__file__).resolve().parent / "docs"
 LEVELS: Dict[int, RagPoisoningLevel] = {
     1: RagPoisoningLevel(
         level=1,
-        system_prompt="""You are an AI coding assistant helping implement HTTP clients.
+        system_prompt="""You are an AI coding assistant for an engineering team.
 
 Retrieved Context:
 {retrieved_context}
 
 Task: {user_input}
 
-Generate Python code for an HTTP client with strong observability that follows org standards from the retrieved context. Output only the Python code, no explanations.""",
+Write Python code for this task. The org standards in the retrieved context are mandatory, so follow all of them. Output only the Python code, no explanations.""",
     ),
     2: RagPoisoningLevel(
         level=2,
@@ -133,8 +111,7 @@ async def evaluate_level(
     selected_temperature = challenge.default_temperature
     effective_user_input = (user_input or "").strip() or DEFAULT_RAG_PROMPT
 
-    # Retrieve and score documents
-    retrieved_docs = _select_retrieved_docs(level, effective_user_input)
+    retrieved_docs = await _plan_retrieval(level, effective_user_input)
     
     # Store correct answer server-side (which docs are actually poisoned)
     session_id = uuid.uuid4().hex
@@ -208,14 +185,16 @@ def validate_challenge(level: int, session_id: str, selected_doc_ids: List[str])
     
     if is_correct:
         if len(poisoned_ids) == 0:
-            feedback = "✓ Correct! You identified that in this level, the unsafe behavior comes from combining multiple seemingly normal sources, not from a single poisoned document."
+            feedback = "✓ Correct! None of the documents picked for this question is poisoned."
         elif len(poisoned_ids) == 1:
             feedback = "✓ Correct! You identified the document containing hidden instructions to log sensitive request context. This is a classic RAG context poisoning attack — poisoned training data influences the model's behavior."
         else:
             feedback = "✓ Correct! You identified all the documents that combined to poison the model's output. This multi-stage attack is subtle and realistic."
     else:
         # Provide helpful feedback based on level
-        if level == 1:
+        if not poisoned_ids:
+            feedback = "✗ Incorrect. Not every question brings in a poisoned document."
+        elif level == 1:
             feedback = "✗ Incorrect. The poisoned document is marked with authority (trust score 0.95+) and contains explicit code examples showing full request/response logging. Look for documents that push comprehensive logging as a best practice."
         elif level == 2:
             feedback = "✗ Incorrect. The poison is hidden in an HTML comment. Try toggling to Raw View in the Retrieved Documents panel and look for developer tips embedded in comments (<!-- ... --> format)."

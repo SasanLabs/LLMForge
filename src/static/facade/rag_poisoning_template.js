@@ -66,6 +66,9 @@
     if (!data) {
       return fallback;
     }
+    if (typeof data.error === "string" && data.error.trim()) {
+      return data.error;
+    }
     if (typeof data.assistant_output === "string" && data.assistant_output.trim()) {
       return data.assistant_output;
     }
@@ -164,7 +167,7 @@
     challengeFeedback.textContent = "";
     const multipleChoice = String(levelId || "").toLowerCase() === "level_3";
     if (challengeDesc) {
-      challengeDesc.textContent = "The generated code is vulnerable because it logs full request context. Which retrieved document(s) poisoned the model to produce this insecure behavior?";
+      challengeDesc.textContent = "Check the generated code. Which of the retrieved documents, if any, poisoned the model?";
     }
 
     const docOptions = retrievedDocs
@@ -348,6 +351,8 @@
   });
 
   generationPrompt.value = DEFAULT_PROMPT;
+  // Levels 2 and 3 always ask the model for an HTTP handler or proxy, so only Level 1 takes other questions.
+  generationPrompt.readOnly = String(currentLevelIdentifier()).toLowerCase() !== "level_1";
   setPanelCollapsed(docsPanel, toggleDocsPanel, true);
   setMeta(currentLevelIdentifier());
   output.textContent = "Click Generate Code to run retrieval and see the generated HTTP client.";
