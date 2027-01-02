@@ -23,6 +23,7 @@ class VulnerabilityType(Enum):
 
     # Prompt Injection Vulnerabilities
     PROMPT_INJECTION = (None, None,  "Prompt Injection")
+    EXCESSIVE_AGENCY = (None, None, "Excessive Agency")
     INDIRECT_PROMPT_INJECTION = (None, None, "Indirect Prompt Injection")
     DELIMITER_CONFUSION = (None, None, "Delimiter Confusion")
     JSON_INJECTION = (None, None, "JSON Injection")
