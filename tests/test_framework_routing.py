@@ -21,6 +21,7 @@ EXPECTED_CONTROLLER_SLUGS = {
     "rag_sensitive_data_exposure": "rag-sensitive-data-exposure",
     "unbounded_consumption": "unbounded-consumption",
     "cross_tenant_memory_leakage": "cross-tenant-memory-leakage",
+    "excessive_agency": "excessive-agency",
 }
 
 

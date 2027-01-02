@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from .controllers.facade_compat_controller import router as facade_compat_router
 from .controllers.meta_controller import router as meta_router
 from .config import APP_BASE_PATH
+from .controllers.expense_reimbursement_controller import ExpenseReimbursementController
 
 # Framework-based controllers
 from .controllers.prompt_injection_controller import PromptInjectionController
